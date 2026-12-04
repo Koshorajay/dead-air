@@ -14,7 +14,9 @@ It brings back the 1970s acoustic modem to solve a 2020s problem.
 - **Ghostlight** (`/ghostlight.html`): the receiver. It is an installable PWA that works offline.
 - **Landing** (`/`): what it is, a QR code to open Ghostlight on a phone, and a quick-start guide.
 
-> Live demo: _add your deployed URL here_ · Demo video: _add your YouTube link here_
+> **Live demo:** [Landing](https://koshorajay.github.io/dead-air/) · [Station](https://koshorajay.github.io/dead-air/station.html) · [Ghostlight](https://koshorajay.github.io/dead-air/ghostlight.html) (open it on a phone)
+>
+> **Demo video:** _add your YouTube link here_
 
 ## Try it in 30 seconds
 

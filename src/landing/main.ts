@@ -14,7 +14,7 @@ $('#app').innerHTML = `
 <div class="l-wrap">
   <nav class="l-nav">
     <span>${icon('Radio', 18)} DEAD AIR</span>
-    <a href="https://github.com/" id="repoLink">Source</a>
+    <a href="https://github.com/Koshorajay/dead-air">Source on GitHub</a>
   </nav>
 
   <header class="l-hero">
