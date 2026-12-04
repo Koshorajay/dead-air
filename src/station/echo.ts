@@ -64,7 +64,7 @@ export function mountEcho(opts: { host: HTMLElement; map: L.Map; isOnAir: () => 
     <label class="echo-sw"><input type="checkbox" role="switch" id="echoListen" /> <span>Listen for check-ins</span></label>
     <p class="hint" id="echoHint" style="padding:0"></p>
     <div id="echoBody"></div>
-    <p class="echo-live" id="echoLive" role="status" aria-live="polite"></p>
+    <p class="sr-only" id="echoLive" role="status" aria-live="polite"></p>
   </section>`;
   const layer = L.layerGroup().addTo(map);
 

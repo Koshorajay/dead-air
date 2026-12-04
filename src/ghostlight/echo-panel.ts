@@ -59,7 +59,7 @@ export function createEchoPanel(ctx: EchoPanelContext) {
   root.id = 'echoPanel';
   const body = document.createElement('div');
   const live = document.createElement('p');
-  live.className = 'echo-live';
+  live.className = 'sr-only';
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   root.append(body, live);

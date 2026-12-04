@@ -864,16 +864,10 @@
   font-weight: 600;
 }
 
-.echo-state:empty,
-.echo-live:empty {
+.echo-state:empty {
   display: none;
 }
 
-.echo-live {
-  margin: 0;
-  color: var(--muted);
-  font-size: 16px;
-}
 
 .collector {
   margin: 16px 0;

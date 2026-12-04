@@ -935,14 +935,7 @@ input:focus-visible {
   font-weight: 600;
 }
 
-.echo-live {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
 
-.echo-live:empty {
-  display: none;
-}
 
 .echo-pin-wrap {
   background: none;

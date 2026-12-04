@@ -24,7 +24,7 @@ export function createCollector(ctx: CollectorContext) {
   root.id = 'collector';
   const body = document.createElement('div');
   const live = document.createElement('p');
-  live.className = 'echo-live';
+  live.className = 'sr-only';
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   root.append(body, live);
