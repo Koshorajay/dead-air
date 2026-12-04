@@ -941,3 +941,32 @@ input:focus-visible {
   background: none;
   border: 0;
 }
+
+.ai-row {
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.hint-inline {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.ai-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.ai-source[data-source='ai'] strong {
+  color: var(--amber);
+}
+
+.ai-review {
+  display: flex;
+  margin-bottom: 10px;
+  min-height: 44px;
+}

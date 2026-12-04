@@ -27,6 +27,7 @@ import { renderRadar } from '../shared/ui/radar';
 import { StaticNoise, Waterfall } from '../shared/ui/visuals';
 
 type Via = 'radio' | 'recording' | 'practice';
+const VIA_KEY = { radio: 'gl_via_radio', recording: 'gl_via_recording', practice: 'gl_via_practice' } as const;
 
 interface Received {
   tag: number;
@@ -78,7 +79,7 @@ $('#app').innerHTML = `
   <main>
     <section id="listen" class="listen">
       <div class="orb" id="orb" aria-hidden="true"></div>
-      <div class="scope"><canvas id="scope" aria-hidden="true"></canvas><span class="scope-label">Signal</span><span class="scope-state" id="scopeState">Off air</span></div>
+      <div class="scope"><canvas id="scope" aria-hidden="true"></canvas><span class="scope-label" id="scopeLabel"></span><span class="scope-state" id="scopeState"></span></div>
       <div class="candles" id="candles" aria-hidden="true"></div>
       <p class="status" id="status" aria-live="polite"></p>
       <div id="listenButtons"></div>
@@ -90,9 +91,9 @@ $('#app').innerHTML = `
 </div>
 <dialog id="langDialog" aria-labelledby="langTitle">
   <div class="dialog-body">
-    <h2 id="langTitle">${icon('Languages', 18)} Language</h2>
+    <h2 id="langTitle">${icon('Languages', 18)} <span id="langTitleText"></span></h2>
     <div class="lang-list" id="langList"></div>
-    <p style="margin:14px 0 0;text-align:right"><button class="btn btn-ghost" id="langClose">Close</button></p>
+    <p style="margin:14px 0 0;text-align:right"><button class="btn btn-ghost" id="langClose"></button></p>
   </div>
 </dialog>
 <input type="file" id="fileInput" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" class="hidden" />`;
@@ -130,7 +131,7 @@ function txModem(sampleRate: number): Promise<Modem> {
 
 async function startListening(): Promise<void> {
   if (!navigator.mediaDevices?.getUserMedia) {
-    toast('This browser cannot use the microphone. Try “Decode a recording”.');
+    toast(t('toast_no_mic', S.lang));
     return;
   }
   try {
@@ -163,7 +164,7 @@ async function startListening(): Promise<void> {
     updateListen();
   } catch (err) {
     const denied = err instanceof DOMException && err.name === 'NotAllowedError';
-    toast(denied ? 'Microphone permission was denied. You can still decode a recording.' : 'Could not start the microphone.');
+    toast(t(denied ? 'toast_mic_denied' : 'toast_mic_failed', S.lang));
   }
 }
 
@@ -248,7 +249,7 @@ async function onPayload(raw: Uint8Array, via: Via): Promise<void> {
   if (!progress.complete) return;
 
   if (S.current?.tag === progress.tag && !$('#bulletin').classList.contains('hidden')) {
-    toast('Same bulletin received again. It is still current.');
+    toast(t('toast_same_bulletin', S.lang));
     return;
   }
   try {
@@ -262,7 +263,7 @@ async function onPayload(raw: Uint8Array, via: Via): Promise<void> {
       showBulletin(true);
     }, 650);
   } catch {
-    toast('A damaged bulletin came through. Keep listening for the repeat.');
+    toast(t('toast_damaged', S.lang));
   }
 }
 
@@ -331,7 +332,7 @@ async function practice(): Promise<void> {
     await feedInSync(rx, audio.samples, audio.sampleRate, ac, playback.startedAt, (p) => void onPayload(p, 'practice'));
     await playback.done;
   } catch (err) {
-    toast(`Practice broadcast failed: ${(err as Error).message}`);
+    toast(t('toast_practice_failed', S.lang, { error: (err as Error).message }));
   } finally {
     S.busy = '';
     if (!S.listening) waterfall.setSource(null);
@@ -342,19 +343,19 @@ async function practice(): Promise<void> {
 
 async function decodeFile(file: File): Promise<void> {
   try {
-    toast('Reading the recording…');
+    toast(t('toast_reading', S.lang));
     const ac = await ensureAudio();
     const buffer = await ac.decodeAudioData(await file.arrayBuffer());
     const rx = await Modem.create(buffer.sampleRate);
     const payloads = rx.decodeAll(buffer.getChannelData(0));
     if (!payloads.length) {
-      toast('No DEAD AIR signal found in that recording.');
+      toast(t('toast_no_signal', S.lang));
       return;
     }
     for (const p of payloads) await onPayload(p, 'recording');
-    if (S.progress && !S.progress.complete) toast(`Got ${S.progress.count} of ${S.progress.total} pieces from the recording.`);
+    if (S.progress && !S.progress.complete) toast(t('toast_got_pieces', S.lang, { n: S.progress.count, total: S.progress.total }));
   } catch {
-    toast('Could not read that audio file.');
+    toast(t('toast_bad_audio', S.lang));
   }
 }
 
@@ -368,10 +369,10 @@ async function passItOn(): Promise<void> {
     const audio = buildBroadcast(tx, S.current.frames, 'fast');
     S.busy = 'relay';
     renderActions();
-    toast('Passing it on. Hold your phone near other phones running Ghostlight.');
+    toast(t('toast_passing_on', S.lang));
     await playSamples(ac, audio.samples, audio.sampleRate, outAnalyser!).done;
   } catch (err) {
-    toast(`Could not pass it on: ${(err as Error).message}`);
+    toast(t('toast_pass_failed', S.lang, { error: (err as Error).message }));
   } finally {
     S.busy = '';
     renderActions();
@@ -434,7 +435,7 @@ async function enableCompass(): Promise<void> {
   const DOE = (window as unknown as { DeviceOrientationEvent?: { requestPermission?: () => Promise<string> } }).DeviceOrientationEvent;
   try {
     if (typeof DOE?.requestPermission === 'function' && (await DOE.requestPermission()) !== 'granted') {
-      toast('Compass permission was denied. The arrow points relative to north.');
+      toast(t('toast_compass_denied', S.lang));
       return;
     }
   } catch {
@@ -453,7 +454,7 @@ async function enableCompass(): Promise<void> {
   window.addEventListener('deviceorientationabsolute', handler, true);
   window.addEventListener('deviceorientation', handler, true);
   S.compassOn = true;
-  toast('Compass on. Hold the phone flat; the flame points the way.');
+  toast(t('toast_compass_on', S.lang));
 }
 
 function userPos(): LatLon | null {
@@ -484,7 +485,10 @@ function updateListen(): void {
   const L = S.lang;
   $('#orb').className = `orb${S.listening ? ' live' : ''}${S.busy ? ' busy' : ''}`;
   const st = $('#scopeState');
-  st.textContent = S.busy === 'practice' ? 'Practice' : S.busy === 'relay' ? 'Transmitting' : S.listening ? 'Listening' : 'Off air';
+  st.textContent = t(S.busy === 'practice' ? 'gl_practice_state' : S.busy === 'relay' ? 'gl_transmitting_state' : S.listening ? 'gl_listening_state' : 'gl_off_air', L);
+  $('#scopeLabel').textContent = t('gl_signal', L);
+  $('#langTitleText').textContent = t('gl_language', L);
+  $('#langClose').textContent = t('gl_close', L);
   st.classList.toggle('on', S.listening || S.busy !== '');
   renderCandles();
 
@@ -497,17 +501,17 @@ function updateListen(): void {
   } else if (p?.complete) {
     main = '✓';
   }
-  if (S.busy === 'practice' && !sub) sub = 'Practice: a drill bulletin built around where you are';
+  if (S.busy === 'practice' && !sub) sub = t('gl_practice_sub', L);
   $('#status').innerHTML = `${esc(main)}${sub ? `<small>${esc(sub)}</small>` : ''}`;
 
   $('#listenButtons').innerHTML = S.listening
-    ? `<button class="btn btn-listen" id="stopBtn">${icon('Square', 20)} Stop listening</button>`
+    ? `<button class="btn btn-listen" id="stopBtn">${icon('Square', 20)} ${esc(t('gl_stop_listening', L))}</button>`
     : `<button class="btn btn-primary btn-listen" id="startBtn">${icon('Mic', 22)} ${esc(t('start_listening', L))}</button>`;
 
   $('#altButtons').innerHTML = `
-    <button class="btn" id="practiceBtn" ${S.busy ? 'disabled' : ''}>${icon('Play', 18)} Practice broadcast</button>
-    <button class="btn" id="fileBtn">${icon('Upload', 18)} Decode a recording</button>
-    ${S.current ? `<button class="btn" id="lastBtn">${icon('FileText', 18)} Last bulletin</button>` : ''}`;
+    <button class="btn" id="practiceBtn" ${S.busy ? 'disabled' : ''}>${icon('Play', 18)} ${esc(t('gl_practice', L))}</button>
+    <button class="btn" id="fileBtn">${icon('Upload', 18)} ${esc(t('gl_decode_file', L))}</button>
+    ${S.current ? `<button class="btn" id="lastBtn">${icon('FileText', 18)} ${esc(t('gl_last_bulletin', L))}</button>` : ''}`;
   $('#offlineNote').textContent = t('works_offline', L);
   $('#langName').textContent = langInfo(L).name;
 }
@@ -557,10 +561,10 @@ function showListen(): void {
 
 function sealBanner(seal: SealStatus, L: Lang): string {
   if (seal.state === 'sealed') {
-    return `<div class="seal sealed">${'<span class="stamp">' + icon('ShieldCheck', 22) + '</span>'}<div>${esc(t('sealed_by', L, { issuer: seal.issuer.name }))}<small>Ed25519 · verified offline</small></div></div>`;
+    return `<div class="seal sealed">${'<span class="stamp">' + icon('ShieldCheck', 22) + '</span>'}<div>${esc(t('sealed_by', L, { issuer: seal.issuer.name }))}<small>${esc(t('gl_seal_verified', L))}</small></div></div>`;
   }
   if (seal.state === 'broken') {
-    return `<div class="seal broken" role="alert"><span class="stamp">${icon('ShieldX', 22)}</span><div>${esc(t('broken_seal', L))}<small>${seal.reason === 'unknown-issuer' ? 'Unknown issuer' : 'Signature does not match'}</small></div></div>`;
+    return `<div class="seal broken" role="alert"><span class="stamp">${icon('ShieldX', 22)}</span><div>${esc(t('broken_seal', L))}<small>${esc(t(seal.reason === 'unknown-issuer' ? 'gl_seal_unknown_issuer' : 'gl_seal_mismatch', L))}</small></div></div>`;
   }
   return `<div class="seal unsigned"><span class="stamp">${icon('ShieldQuestionMark', 22)}</span><div>${esc(t('unsigned', L))}</div></div>`;
 }
@@ -574,16 +578,16 @@ function statusCard(b: Bulletin, user: LatLon | null, L: Lang): string {
   if (!user) {
     const msg = S.posState === 'asking' ? '…' : t('locate_me', L);
     return `<div class="status-card unknown">${icon('LocateFixed', 24)}<span style="flex:1">${esc(msg)}</span>
-      <button class="chip" data-action="locate">${icon('Crosshair', 16)} Locate me</button>
-      <button class="chip" data-action="preview">Preview inside the zone</button></div>`;
+      <button class="chip" data-action="locate">${icon('Crosshair', 16)} ${esc(t('gl_locate', L))}</button>
+      <button class="chip" data-action="preview">${esc(t('gl_preview_inside', L))}</button></div>`;
   }
-  const previewNote = S.previewInside ? `<span class="preview-note">Preview location <button class="chip" data-action="preview-off">Use my real location</button></span>` : '';
+  const previewNote = S.previewInside ? `<span class="preview-note">${esc(t('gl_preview_location', L))} <button class="chip" data-action="preview-off">${esc(t('gl_use_real_location', L))}</button></span>` : '';
   if (pointInPolygon(user, b.zone)) {
     return `<div class="status-card inside" role="alert">${icon('TriangleExclamationPoint', 30)}<div>${esc(t('inside_zone', L))}${previewNote}</div></div>`;
   }
   const d = distanceToPolygon(user, b.zone);
   const far = d > 50000
-    ? `<span class="preview-note">This bulletin is for another area. <button class="chip" data-action="preview">Preview as if I were there</button></span>`
+    ? `<span class="preview-note">${esc(t('gl_other_area', L))} <button class="chip" data-action="preview">${esc(t('gl_preview_there', L))}</button></span>`
     : '';
   return `<div class="status-card outside">${icon('ShieldCheck', 28)}<div>${esc(t('outside_zone', L, { dist: formatDistance(d) }))}${far}${previewNote}</div></div>`;
 }
@@ -693,7 +697,7 @@ function renderBulletin(): void {
     </section>
     ${b.nextBroadcastAt ? `<p class="next">${icon('Radio', 18)} ${esc(t('next_broadcast', L, { time: formatTime(b.nextBroadcastAt, L) }))}</p>` : ''}
     <div class="actions" id="actions"></div>
-    <p class="receipt">Received by ${r.via} · ${r.decoded.size} bytes · ${r.frames.length} pieces · ${formatTime(r.receivedAt, L)}</p>`;
+    <p class="receipt">${esc(t('gl_receipt', L, { via: t(VIA_KEY[r.via], L), bytes: r.decoded.size, pieces: r.frames.length, time: formatTime(r.receivedAt, L) }))}</p>`;
   renderActions();
   $('#echoHost').replaceWith(echoPanel.root);
   echoPanel.render();
@@ -705,8 +709,8 @@ function renderActions(): void {
   if (!el) return;
   const L = S.lang;
   el.innerHTML = `
-    <button class="btn btn-primary" data-action="read">${icon(S.speaking ? 'Square' : 'Volume2', 20)} ${S.speaking ? 'Stop' : esc(t('read_aloud', L))}</button>
-    <button class="btn" data-action="relay" ${S.busy ? 'disabled' : ''}>${icon('Share2', 20)} ${S.busy === 'relay' ? 'Transmitting…' : esc(t('pass_on', L))}</button>
+    <button class="btn btn-primary" data-action="read">${icon(S.speaking ? 'Square' : 'Volume2', 20)} ${esc(S.speaking ? t('gl_stop', L) : t('read_aloud', L))}</button>
+    <button class="btn" data-action="relay" ${S.busy ? 'disabled' : ''}>${icon('Share2', 20)} ${esc(S.busy === 'relay' ? t('gl_transmitting', L) : t('pass_on', L))}</button>
     <button class="btn wide" data-action="listen">${icon('Radio', 20)} ${esc(t('start_listening', L))}</button>`;
 }
 
@@ -739,7 +743,7 @@ async function readAloud(): Promise<void> {
     return;
   }
   if (typeof speechSynthesis === 'undefined') {
-    toast('This device has no speech voices.');
+    toast(t('toast_no_voices', S.lang));
     return;
   }
   S.speaking = true;

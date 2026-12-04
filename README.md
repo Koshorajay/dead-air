@@ -38,6 +38,7 @@ It brings back the 1970s acoustic modem to solve a 2020s problem.
 - Live feeds: US National Weather Service alerts (with polygons) and USGS earthquakes (M4.5+), plus offline drills.
 - Map editor (Leaflet + OpenStreetMap): drag the danger zone and add shelters, water, medical help, charging points, meeting points and danger spots.
 - **Suggest real places** near the zone from OpenStreetMap (Overpass API).
+- **Suggest phrases for a live alert**: keyword rules by default, and an optional **Suggest with on-device AI** button (see below).
 - 34 phrases, each sent as a **2-byte code**, with optional time/text parameters.
 - **Seal**: sealed (Ed25519), forged (to demo a fake), or unsigned.
 - **Preview in 3 languages** of exactly what phones will display.
@@ -48,7 +49,7 @@ It brings back the 1970s acoustic modem to solve a 2020s problem.
 - **Candles**: each received frame lights a candle. Missing frames fill in from the next repeat.
 - **Seal check offline**: sealed, broken seal, or not sealed.
 - **Personal guidance**: "You are inside the danger zone" (GPS works without signal), distance and walking time, and a flame compass to the nearest shelter or water point.
-- **8 languages** (English, Español, Français, हिन्दी, தமிழ், العربية, 中文, Tiếng Việt), including right-to-left Arabic, plus **Read aloud**.
+- **8 languages** (English, Español, Français, हिन्दी, தமிழ், العربية, 中文, Tiếng Việt), including right-to-left Arabic, plus **Read aloud**. Every screen, button, toast and the receipt line follows the chosen language.
 - **Offline radar map**: no tiles, just the zone, the places, you and range rings.
 - **Pass it on**: replay the exact sealed sound to nearby phones. Copies can't be altered.
 - Keeps the last bulletin, so reopening the app offline still shows it.
@@ -117,6 +118,21 @@ single-byte corruption. The decoder throws `DecodeError` and nothing else on any
 - Collected lists stay on the device (local storage). The only way out is *Export JSON*:
   `{ format: "dead-air-echo", version: 1, exportedAt, summary, checkIns: [{ id, status, household, lat, lon, drill, minutesSinceBulletin, firstHeardAt, lastHeardAt, heard }] }`.
 
+## On-device AI phrase suggestions (Station)
+
+When you load a live NWS alert, the Station picks phrases with keyword rules (`suggestFromText`).
+If your browser has Chrome's built-in [Prompt API](https://developer.mozilla.org/en-US/docs/Web/API/LanguageModel)
+(the global `LanguageModel`, desktop Chrome 148+, secure context, model already downloaded), a
+**Suggest with on-device AI** button appears under *What people should do*.
+
+- The model gets the alert's headline, description and instruction plus the phrasebook keys and English texts. It runs on your device. There is no API key and no server of ours.
+- It must answer with a JSON list of at most 6 phrase keys (`responseConstraint`). The Station then checks every key against `phrases.json`, drops unknown, repeated and parameter-needing keys, and replaces only the message chips.
+- If the API is missing, the model is not downloaded or still downloading, the call fails or times out (30 s), or nothing valid comes back, the keyword rules are used instead. The Station never starts a model download.
+- The composer always says where the chips came from ("Suggested by on-device AI" or "Suggested by keyword rules" with the reason), adds "edited" if you change them, and keeps **GO ON AIR** blocked until you tick "I reviewed every message".
+- The official alert text is kept on `AlertItem` (`headline`, `description`, `instruction`). Alert text is treated as data, not instructions. The model can only choose from the phrasebook, so injected text cannot add new wording.
+
+The logic is in `src/station/ai-suggest.ts` behind a small `SuggestModel` interface. Tests (`tests/ai-suggest.test.ts`) use a fake model and `fast-check`: for any model answer the result has only valid phrase keys, no duplicates, and at most 6.
+
 ## Run it
 
 ```bash
@@ -131,7 +147,7 @@ npm run dev
 npm test
 ```
 
-The Echo codec and log have property-based tests (`fast-check`) in `tests/echo*.test.ts`.
+The Echo codec and log have property-based tests (`fast-check`) in `tests/echo*.test.ts`. The AI suggestion validation has them in `tests/ai-suggest.test.ts`. `tests/ghostlight-i18n.test.ts` fails if a Ghostlight toast uses a hard-coded English string or a `t()` key is missing.
 
 ```bash
 npm run build
@@ -156,7 +172,7 @@ Kiro's output, any MCP servers, and any property-based tests Kiro generated._
 - **Not an official alerting system.** It is a hackathon prototype. Every bulletin in the demo is marked as a drill.
 - The demo signing key in `src/shared/seal.ts` is **public on purpose** so anyone can try the Station.
   A real agency keeps its secret key offline and ships only its public key in Ghostlight.
-- Translations were drafted for the prototype and need review by native speakers before real use.
+- Translations were drafted for the prototype and need review by native speakers before real use. The AI step is untested against a real Chrome model so far; treat its suggestions as a draft that a person must check.
 - Acoustic range depends on the speaker, microphone and noise. Repeating the broadcast (×2 or ×3) fills in missed frames.
 
 ## Credits

@@ -15,6 +15,10 @@ export interface AlertItem {
   center: LatLon;
   messages: Message[];
   expires?: number;
+  /** Official text, kept unchanged. Used as input for the optional on-device AI step. */
+  headline?: string;
+  description?: string;
+  instruction?: string;
 }
 
 const codes = (keys: string[]): Message[] =>
@@ -69,7 +73,7 @@ const SEVERITY: Record<string, Severity> = { Extreme: 3, Severe: 2, Moderate: 1 
 interface NwsFeature {
   id: string;
   geometry: { type: 'Polygon' | 'MultiPolygon'; coordinates: number[][][] | number[][][][] } | null;
-  properties: { event: string; areaDesc: string; severity: string; instruction?: string | null; expires?: string; headline?: string };
+  properties: { event: string; areaDesc: string; severity: string; instruction?: string | null; description?: string | null; expires?: string; headline?: string | null };
 }
 
 export async function fetchNws(signal?: AbortSignal): Promise<AlertItem[]> {
@@ -97,6 +101,9 @@ export async function fetchNws(signal?: AbortSignal): Promise<AlertItem[]> {
       center: centroid(zone),
       messages,
       expires: f.properties.expires ? Date.parse(f.properties.expires) : undefined,
+      headline: f.properties.headline ?? undefined,
+      description: f.properties.description ?? undefined,
+      instruction: f.properties.instruction ?? undefined,
     });
   }
   return items.sort((a, b) => b.severity - a.severity).slice(0, 60);
@@ -129,6 +136,7 @@ export async function fetchUsgs(signal?: AbortSignal): Promise<AlertItem[]> {
       center,
       messages: codes(['DROP_COVER', 'AFTERSHOCKS', 'POWER_LINES', 'IF_TRAPPED']),
       expires: f.properties.time + 24 * 3600 * 1000,
+      headline: `M${mag.toFixed(1)} earthquake, ${f.properties.place}`,
     };
   });
 }

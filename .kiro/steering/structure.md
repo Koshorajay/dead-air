@@ -21,9 +21,9 @@ src/shared/
   i18n/           languages, phrases.json, catalog.json, ui.json
   ui/             dom helpers, radar map, waterfall + static visuals, base.css
 src/ghostlight/   receiver app (offline PWA); echo-panel.ts (Check in), collector.ts (Collector mode)
-src/station/      broadcaster console (alerts.ts, places.ts)
+src/station/      broadcaster console (alerts.ts, places.ts, echo.ts, ai-suggest.ts: optional on-device AI phrase picker, validated)
 src/landing/      landing page
-tests/            vitest suites (codec, frames, seal, phrasebook, acoustic loopback, Echo with fast-check)
+tests/            vitest suites (codec, frames, seal, phrasebook, acoustic loopback, Echo and AI suggestions with fast-check, Ghostlight i18n guard)
 ```
 
 Conventions: shared logic is pure and testable in Node; DOM code lives only in the three app

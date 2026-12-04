@@ -26,6 +26,7 @@ import { DEMO_ISSUER, DEMO_SECRET_KEY_HEX, checkSeal, randomSecretKeyHex, signBy
 import { $, esc, store, toast } from '../shared/ui/dom';
 import { Waterfall } from '../shared/ui/visuals';
 import { fetchNws, fetchUsgs, type AlertItem } from './alerts';
+import { aiAvailability, chromeModel, suggestWithModel, type FallbackReason } from './ai-suggest';
 import { suggestPlaces } from './places';
 import { mountEcho } from './echo';
 
@@ -69,6 +70,9 @@ const S = {
   radiusM: 1300,
   zone: circlePolygon(DEFAULT_CENTER, 1300, 10),
   zoneFromAlert: false,
+  suggestion: null as null | { source: 'ai' | 'rules'; reason?: FallbackReason; edited: boolean; reviewed: boolean },
+  aiAvailable: false,
+  aiBusy: false,
   places: demoPlaces(DEFAULT_CENTER).map(withId),
   messages: drillMessages(DRILLS[0].messages),
   validHours: 6,
@@ -357,6 +361,65 @@ function placeRow(p: EditablePlace): string {
   </div>`;
 }
 
+const AI_REASON: Record<FallbackReason, string> = {
+  unsupported: 'the on-device AI is not available here',
+  'not-downloaded': 'the on-device AI model is not downloaded yet',
+  downloading: 'the on-device AI model is still downloading',
+  failed: 'the on-device AI failed',
+  empty: 'the on-device AI returned nothing usable',
+};
+
+function suggestionLabel(): string {
+  const g = S.suggestion;
+  if (!g) return '';
+  const base = g.source === 'ai' ? 'Suggested by on-device AI' : `Suggested by keyword rules${g.reason ? ` (${AI_REASON[g.reason]})` : ''}`;
+  return g.edited ? `${base}, edited` : base;
+}
+
+/** Button, honest source label and the review gate. Only for loaded alerts, never for drills. */
+function aiControls(): string {
+  const alert = alertsById.get(S.selectedAlert);
+  if (!alert) return '';
+  const g = S.suggestion;
+  const button = S.aiAvailable
+    ? `<div class="row ai-row"><button class="chip" id="aiBtn" ${S.aiBusy ? 'disabled' : ''}>${icon('Sparkles', 14)} ${S.aiBusy ? 'Asking the on-device AI…' : 'Suggest with on-device AI'}</button>
+        <span class="hint-inline">Runs on this computer. Nothing is sent anywhere.</span></div>`
+    : '';
+  const label = g
+    ? `<p class="ai-source" data-source="${g.source}">${icon(g.source === 'ai' ? 'Sparkles' : 'ListChecks', 14)} <strong>${esc(suggestionLabel())}.</strong> Check every message before going on air.</p>
+       <label class="toggle ai-review"><input type="checkbox" id="aiReviewChk" ${g.reviewed ? 'checked' : ''}/> I reviewed every message</label>`
+    : '';
+  return button + label;
+}
+
+function announce(text: string): void {
+  let el = document.getElementById('aiLive');
+  if (!el) {
+    el = document.createElement('p');
+    el.id = 'aiLive';
+    el.className = 'sr-only';
+    el.setAttribute('role', 'status');
+    document.body.append(el);
+  }
+  el.textContent = text;
+}
+
+async function aiSuggest(): Promise<void> {
+  const alert = alertsById.get(S.selectedAlert);
+  if (!alert || S.aiBusy) return;
+  S.aiBusy = true;
+  renderCompose();
+  const rulesKeys = alert.messages.map((m) => phraseDef(m.code)?.key).filter((k): k is string => !!k);
+  const result = await suggestWithModel(chromeModel(), { event: alert.title, headline: alert.headline, description: alert.description, instruction: alert.instruction }, rulesKeys);
+  S.aiBusy = false;
+  if (alertsById.get(S.selectedAlert) !== alert) return; // the operator picked something else meanwhile
+  S.messages = result.keys.map((k) => ({ code: code(k) }));
+  S.suggestion = { source: result.source, reason: result.reason, edited: false, reviewed: false };
+  renderCompose();
+  schedule();
+  announce(`${suggestionLabel()}. ${S.messages.length} messages. Review them before going on air.`);
+}
+
 function renderCompose(): void {
   $('#compose').innerHTML = `<div class="compose">
     <div class="section"><h3>Hazard</h3>
@@ -369,6 +432,7 @@ function renderCompose(): void {
       ).join('')}</div></div>
     </div>
     <div class="section"><h3>What people should do <span>${S.messages.length}/${LIMITS.messages}</span></h3>
+      ${aiControls()}
       <div class="msg-chips">${S.messages.map(msgChip).join('') || '<div class="empty">Add at least one message.</div>'}</div>
       <div class="row"><select id="phraseSel" aria-label="Phrase to add" style="flex:1;min-width:0">${phraseOptions()}</select><span id="paramSlot"></span>
         <button class="btn" id="addMsgBtn">${icon('Plus', 16)} Add</button></div>
@@ -436,6 +500,7 @@ function addMessage(): void {
     m.param = inp.value.trim();
   } else if (def.param === 'number') m.param = Number(inp?.value ?? 0);
   S.messages.push(m);
+  if (S.suggestion) S.suggestion.edited = true;
   renderCompose();
   schedule();
 }
@@ -523,6 +588,7 @@ function applyDrill(key: string): void {
   S.places = demoPlaces(S.center).map(withId);
   S.messages = drillMessages(d.messages);
   S.selectedAlert = '';
+  S.suggestion = null;
   S.sourceLabel = `Drill · ${d.title}`;
   map.setView(S.center, 13);
   renderAll();
@@ -530,6 +596,7 @@ function applyDrill(key: string): void {
 
 function applyAlert(a: AlertItem): void {
   S.selectedAlert = a.id;
+  S.suggestion = null;
   S.hazard = a.hazard;
   S.severity = a.severity;
   S.zone = a.zone;
@@ -607,6 +674,10 @@ async function toggleAir(): Promise<void> {
     stopRequested = true;
     playback?.stop();
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    return;
+  }
+  if (S.suggestion && !S.suggestion.reviewed) {
+    toast('Tick “I reviewed every message” first.');
     return;
   }
   const c = await compose();
@@ -697,6 +768,7 @@ document.addEventListener('click', (e) => {
     schedule();
   } else if (d.rmmsg !== undefined) {
     S.messages.splice(Number(d.rmmsg), 1);
+    if (S.suggestion) S.suggestion.edited = true;
     renderCompose();
     schedule();
   } else if (d.rmplace !== undefined) {
@@ -714,6 +786,9 @@ document.addEventListener('click', (e) => {
     switch (el.id) {
       case 'addMsgBtn':
         addMessage();
+        break;
+      case 'aiBtn':
+        void aiSuggest();
         break;
       case 'suggestBtn':
         void suggest();
@@ -743,6 +818,10 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('change', (e) => {
   const el = e.target as HTMLInputElement | HTMLSelectElement;
+  if (el.id === 'aiReviewChk') {
+    if (S.suggestion) S.suggestion.reviewed = (el as HTMLInputElement).checked;
+    return;
+  }
   if (el.id === 'hazardSel') S.hazard = Number(el.value);
   else if (el.id === 'drillChk') S.drill = (el as HTMLInputElement).checked;
   else if (el.id === 'phraseSel') return renderParamSlot();
@@ -793,5 +872,11 @@ setInterval(() => !S.onAir && schedule(), 60000);
 setTimeout(() => map.invalidateSize(), 300);
 
 renderAll();
+
+// Is the on-device model there? Checking never downloads anything and needs no click.
+void aiAvailability(chromeModel()).then((a) => {
+  S.aiAvailable = a !== 'unavailable';
+  if (S.aiAvailable) renderCompose();
+});
 renderAir();
 void renderFeed();
