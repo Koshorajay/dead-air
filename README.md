@@ -187,9 +187,62 @@ Any static host also works (Netlify, Vercel, Cloudflare Pages): build with `npm 
 
 ## Built with Kiro
 
-_Write this section yourself, truthfully, describing what you did in Kiro: the specs you created,
-the hooks you ran (see `.kiro/hooks/`), how the steering docs in `.kiro/steering/` shaped
-Kiro's output, any MCP servers, and any property-based tests Kiro generated._
+We used **Kiro Web** (app.kiro.dev) connected to this GitHub repo. Every Kiro change came in as its own branch and pull request, which we reviewed, tested and merged. Everything Kiro produced is in `.kiro/`.
+
+### Steering: the rules, written once
+
+Six steering docs in `.kiro/steering/` tell Kiro how this project works before it touches anything:
+
+- `product.md`: Ghostlight never uses the network; meaning travels as phrase codes, not text; calm screens; drills always labelled; Echo is anonymous.
+- `tech.md`: byte budgets (every byte is about 70 ms of airtime), versioned wire format, append-only phrase codes.
+- `security.md` (applies to the wire-format files): treat every received byte as hostile; seal states can never be upgraded in the UI; Echo packets are unverified.
+- `phrasebook.md` (applies to `src/shared/i18n/`): every string in all 8 languages, identical placeholders, never renumber a code.
+- `accessibility.md` (applies to the UI folders): contrast, reduced motion, 44 px targets, right-to-left Arabic.
+- `structure.md`: where code lives.
+
+Because the rules were in steering, we never had to repeat them in prompts. Kiro's work followed them: offline-only receiver code, translations in all 8 languages, "unverified" labels on check-ins. Kiro also extended `product.md` and `security.md` itself when it added Echo.
+
+### Spec-driven development: three specs
+
+Each feature started as a short paragraph and became a Kiro spec (requirements in EARS form, a design doc and a task list) before any code was written:
+
+1. **`specs/echo`: two-way check-ins over sound.** 77 requirement statements and a 47-task plan. Kiro designed the packet (magic byte, status, household size, optional location rounded to about 110 m, random ID, CRC-16; 10 or 15 bytes, about 2 s of audio), the collector, the Station map layer and the UI. While writing the design it raised a question we had missed: a 16-bit random ID collides about 50% of the time with 300 phones. We changed it to 24 bits in the spec, before any code existed.
+2. **`specs/ai-suggest-and-i18n`: on-device AI phrase suggestions and full translation.** The Station can ask Chrome's built-in model (the Prompt API, on-device, no key, no server) to pick phrase codes for a live alert. The answer is limited by a JSON schema, checked against the phrasebook, and falls back to keyword rules. The UI always says where suggestions came from, and GO ON AIR is blocked until the operator ticks "I reviewed every message". The same spec moved 42 more Ghostlight strings into all 8 languages.
+3. **`specs/core-verification`: wire format v1 and verification of the core.** Kiro wrote EARS requirements and a design describing the bulletin format, framing, seal and geo helpers exactly as built, with byte layout, limits, versioning rules and a threat model (hostile bytes, forged seals, colliding frame tags). Then it hardened the code with property-based tests, which found **12 real bugs**, all fixed without changing the byte layout (so old and new phones still understand each other). The most important:
+   - **Unsigned bulletins all shared frame tag 0.** The tag was the CRC-16 of bytes that end with their own CRC-16, and that is always zero. Two unsigned bulletins overwrote each other's frames, and Ghostlight treated a new one as "the same bulletin". Kiro made reassembly verify the bytes, not just the tag, and gave each bulletin a separate identity.
+   - **Danger-zone checks ignored the antimeridian:** "outside the zone, 40,075 km" while standing inside a zone that crosses ±180°.
+   - **The encoder silently changed values** (severity 4 became 1, out-of-range times were clamped), so the broadcast could say something other than what the operator composed. It now refuses with a clear error.
+   - **Text could change under a valid seal** (invalid UTF-8, lone surrogates, a dropped leading U+FEFF), and **hostile bytes could decode to impossible coordinates** such as latitude 257°.
+   - A bulletin with every list full encoded fine, then failed only after signing, because it needed more than 16 frames; pasting very long text froze the Station (quadratic truncation).
+
+   Kiro also caught its own mistakes: two of its first fixes were wrong and the properties failed them (both are kept as regression tests). And one property was vacuous, because the generator never produced lone surrogates; Kiro rewrote the generator, and the property then found bug 12.
+
+Spec-first was the biggest change from vibe coding. Design mistakes surfaced in a document where fixing them was free: the ID size, the crowd-collision backoff, "counts are a lower bound". When the code arrived it matched a plan we had already agreed on, and each pull request listed what Kiro had verified and what it could not (for example, its sandbox had no microphone).
+
+### Property-based testing
+
+Kiro added fast-check properties wherever a few hand-picked examples would not be enough:
+
+- **Echo packets:** encode then decode returns the same packet; *every* single corrupted byte is rejected; random bytes only ever give a valid packet or a `DecodeError`; hearing the same check-in twice still counts once; the collector matches an independent reference model.
+- **AI suggestions:** whatever the model returns (random strings, junk JSON, 400-item arrays), the result contains only valid phrase codes, has no duplicates and at most 6 items, and falls back to the rules exactly when nothing valid survives.
+- **Core wire format (38 properties):** random bulletins anywhere on Earth, including across the antimeridian, round-trip within tolerance (checked against an independent reference model) or are rejected with a clear error, never silently wrong; frames reassemble in any order with duplicates and never mix two bulletins; random, truncated or re-checksummed bytes only ever decode or fail cleanly within 250 ms; **every one of the 1,832 bits** of a sealed demo bulletin, when flipped, stops it being "sealed"; any other key or issuer gives "broken"; memory stays bounded under a flood of frames.
+
+The suite went from 23 example tests to **135 tests**, including 29 named regression tests, one for each counterexample the properties found. Every property also passes at 20× its normal number of cases and with other random seeds.
+
+### Agent hooks
+
+Four hooks in `.kiro/hooks/` define the checks we care about. In the Kiro IDE they run on file save; in Kiro Web, Kiro ran the same checks as part of its spec tasks.
+
+- **Translate the phrasebook:** when a phrase or UI string changes, fill in every missing language with the same placeholders, then run the phrasebook test.
+- **Guard the wire format:** when the bulletin, frame, seal or Echo code changes, run the codec tests, and bump the format version and docs if the byte layout changed.
+- **Acoustic regression test:** when the modem, audio or framing code changes, play a sealed bulletin and an Echo packet through simulated noise and confirm they still decode.
+- **Accessibility review:** when Ghostlight UI changes, check it against the accessibility and product steering.
+
+Kiro updated the hook file patterns as it added Echo and the core specs, and followed the same checks during its tasks.
+
+### Review loop
+
+Kiro opened each pull request with a "verified / not verified" list. We pulled every branch, ran the tests and build, and tried the feature in a browser. When we found something, for example status text showing twice in the Check in panel, we asked Kiro in the same session, it pushed a fix to the same pull request, and we merged.
 
 ## Limitations and safety
 
