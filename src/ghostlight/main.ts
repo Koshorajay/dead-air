@@ -8,11 +8,10 @@ import './ghostlight.css';
 
 import { buildBroadcast, playSamples, speak } from '../shared/audio';
 import { decodeBulletin, encodeBulletin, encodeSignedPart, isExpired, type Bulletin, type DecodedBulletin, type Place } from '../shared/bulletin';
-import { fromHex, toHex } from '../shared/bytes';
-import { crc16 } from '../shared/crc';
+import { bytesEqual, fromHex, toHex } from '../shared/bytes';
 import { createCollector } from './collector';
 import { createEchoPanel } from './echo-panel';
-import { Reassembler, parseFrame, splitIntoFrames, type FrameProgress } from '../shared/frames';
+import { Reassembler, bulletinKey, splitIntoFrames, type FrameProgress } from '../shared/frames';
 import { bearing, cardinal, centroid, distance, distanceToPolygon, formatDistance, pointInPolygon, walkMinutes, type LatLon } from '../shared/geo';
 import { Modem } from '../shared/ggwave';
 import {
@@ -231,31 +230,27 @@ const collector = createCollector({
 });
 $('main').append(collector.root);
 collector.render();
-const framesByTag = new Map<number, Uint8Array[]>();
 
 async function onPayload(raw: Uint8Array, via: Via): Promise<void> {
   collector.handle(raw); // Echo packets from other phones; ignores bulletin frames
-  const frame = parseFrame(raw);
-  if (!frame) return;
   const progress = reassembler.push(raw);
   if (!progress) return;
-  const list = framesByTag.get(progress.tag) ?? new Array<Uint8Array>(progress.total);
-  list[frame.index] = raw;
-  framesByTag.set(progress.tag, list);
   S.progress = progress;
   S.lastFrameAt = Date.now();
   if (progress.isNew) navigator.vibrate?.(20);
   updateListen();
   if (!progress.complete) return;
 
-  if (S.current?.tag === progress.tag && !$('#bulletin').classList.contains('hidden')) {
+  // Compare bytes, not tags: the 16-bit tag is the same for every unsigned bulletin.
+  if (S.current && bytesEqual(S.current.bytes, progress.complete) && !$('#bulletin').classList.contains('hidden')) {
     toast(t('toast_same_bulletin', S.lang));
     return;
   }
   try {
     const decoded = decodeBulletin(progress.complete);
     const seal = await checkSeal(decoded);
-    S.current = { tag: progress.tag, bytes: progress.complete, frames: list.slice(), decoded, seal, receivedAt: Date.now(), via };
+    // Frames to relay are rebuilt from the verified bytes, so a pass-it-on copy is always one whole bulletin.
+    S.current = { tag: bulletinKey(progress.complete), bytes: progress.complete, frames: splitIntoFrames(progress.complete), decoded, seal, receivedAt: Date.now(), via };
     S.previewInside = false;
     saveLast();
     setTimeout(() => {
@@ -395,7 +390,7 @@ async function loadLast(): Promise<void> {
     const bytes = fromHex(saved.bytes);
     const decoded = decodeBulletin(bytes);
     const seal = await checkSeal(decoded);
-    S.current = { tag: crc16(bytes), bytes, frames: saved.frames.map(fromHex), decoded, seal, receivedAt: saved.receivedAt, via: saved.via };
+    S.current = { tag: bulletinKey(bytes), bytes, frames: saved.frames.map(fromHex), decoded, seal, receivedAt: saved.receivedAt, via: saved.via };
     updateListen();
   } catch {
     /* ignore a stale or corrupt saved bulletin */

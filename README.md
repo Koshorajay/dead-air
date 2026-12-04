@@ -155,6 +155,30 @@ npm run build
 
 The microphone needs HTTPS or localhost. To test with a phone on your Wi-Fi, deploy it (see below) or use an HTTPS tunnel.
 
+## Core verification
+
+The bulletin format, the frames, the seal and the geo helpers have a written spec and property-based
+tests. Spec: `.kiro/specs/core-verification/` (requirements in EARS form, byte layout, limits,
+versioning rules, threat model, and the list of bugs the tests found).
+
+```bash
+npm test                                                  # includes the properties
+FC_RUNS=20 npx vitest run tests/core.pbt.test.ts          # 20 times more cases
+FC_SEED=123 npx vitest run tests/core.pbt.test.ts         # replay a failing run
+```
+
+What the tests check (`tests/core.pbt.test.ts`, with generators and a reference model in `tests/core-arb.ts`):
+
+- A random valid bulletin (zones up to 24 points anywhere on Earth, including across ±180° and at the poles, up to 12 places, 12 messages with every parameter kind, Unicode text) round-trips within 5e-5° and 30 s, or the encoder throws `BulletinError`. It never changes a value silently.
+- Frames from any bulletin reassemble to the exact bytes in any order with duplicates, stay incomplete while one is missing, and two interleaved bulletins never mix.
+- `decodeBulletin`, `parseFrame` and the reassembler return a value or throw `DecodeError` on any bytes. They do not hang.
+- Flipping any single bit of a sealed bulletin never gives `sealed`; any other key, or an unknown issuer, gives `broken`.
+- `pointInPolygon` agrees with `distanceToPolygon === 0`, also across ±180°. `centroid` handles the antimeridian. `bearing` is in [0, 360).
+
+Every counterexample the properties found is a named test in `tests/core.regressions.test.ts`.
+
+What this does **not** cover: the audio layer beyond the existing loopback tests, real microphones and speakers, the UI, key management (the demo key is public), freshness of a sealed bulletin (a recording replays until it expires), and the 16-bit frame tag, which is weak: every unsigned bulletin has tag 0, so the reassembler tolerates collisions but a later frame version should carry a longer tag.
+
 ## Deploy
 
 The included GitHub Actions workflow (`.github/workflows/deploy.yml`) tests, builds and publishes

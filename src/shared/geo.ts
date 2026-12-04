@@ -36,28 +36,50 @@ export function destination(start: LatLon, bearingDeg: number, meters: number): 
   return [deg(φ2), ((deg(λ2) + 540) % 360) - 180];
 }
 
-/** Ray-casting point-in-polygon test (fine for city-sized polygons). */
+/**
+ * Is `p` inside `poly`? A point on an edge or a vertex counts as inside, so this is true exactly when
+ * `distanceToPolygon` is 0. Longitudes are unwrapped around the polygon's first vertex, so a zone that
+ * crosses ±180° works wherever the point is. Meant for areas up to a few hundred km across that do not contain a pole.
+ */
 export function pointInPolygon(p: LatLon, poly: LatLon[]): boolean {
+  if (poly.length === 0) return false;
+  return rayCast(p, poly) || edgeDistance(p, poly) === 0;
+}
+
+/**
+ * Longitudes made contiguous: each vertex is placed within 180° of the first vertex, and the point is
+ * placed there too. A zone across ±180° becomes one piece, wherever the point is. Returns x values
+ * relative to the point's x.
+ */
+function unwrapAround(p: LatLon, poly: LatLon[]): number[] {
+  const lon0 = poly[0][1];
+  const px = wrapLon(p[1] - lon0);
+  return poly.map(([, lo]) => wrapLon(lo - lon0) - px);
+}
+
+/** Ray casting on latitude and (unwrapped) longitude. Needs 3 points, ignores the boundary. */
+function rayCast(p: LatLon, poly: LatLon[]): boolean {
   if (poly.length < 3) return false;
   let inside = false;
-  const [y, x] = p;
+  const y = p[0];
+  const xs = unwrapAround(p, poly);
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [yi, xi] = poly[i];
-    const [yj, xj] = poly[j];
-    const crosses = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    const yi = poly[i][0];
+    const yj = poly[j][0];
+    const xi = xs[i];
+    const xj = xs[j];
+    const crosses = yi > y !== yj > y && 0 < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
     if (crosses) inside = !inside;
   }
   return inside;
 }
 
-/** Distance in metres from p to the nearest edge of the polygon (0 if inside). */
-export function distanceToPolygon(p: LatLon, poly: LatLon[]): number {
-  if (poly.length === 0) return Infinity;
-  if (pointInPolygon(p, poly)) return 0;
-  // Project to a local flat plane around p; accurate enough for guidance text.
+/** Distance in metres from p to the nearest edge (or point) of the polygon, on a local flat projection around p. */
+function edgeDistance(p: LatLon, poly: LatLon[]): number {
   const kx = Math.cos(rad(p[0])) * 111320;
   const ky = 110574;
-  const pts = poly.map(([la, lo]) => [(lo - p[1]) * kx, (la - p[0]) * ky] as const);
+  const xs = unwrapAround(p, poly);
+  const pts = poly.map(([la], i) => [xs[i] * kx, (la - p[0]) * ky] as const);
   let best = Infinity;
   for (let i = 0; i < pts.length; i++) {
     const [ax, ay] = pts[i];
@@ -69,6 +91,13 @@ export function distanceToPolygon(p: LatLon, poly: LatLon[]): number {
     best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
   }
   return best;
+}
+
+/** Distance in metres from p to the nearest edge of the polygon (0 if inside or on the boundary, Infinity if empty). */
+export function distanceToPolygon(p: LatLon, poly: LatLon[]): number {
+  if (poly.length === 0) return Infinity;
+  if (rayCast(p, poly)) return 0;
+  return edgeDistance(p, poly);
 }
 
 /** Regular polygon approximating a circle. */

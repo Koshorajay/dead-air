@@ -1,8 +1,8 @@
 {
   "enabled": true,
   "name": "Guard the wire format",
-  "description": "When the bulletin, frame, byte or seal code changes, run the codec tests and keep the format version and docs in sync.",
-  "version": "1",
+  "description": "When the bulletin, frame, byte, seal, geo or Echo codec code changes, run the codec tests and the core property tests, and keep the format version, spec and docs in sync.",
+  "version": "2",
   "when": {
     "type": "fileEdited",
     "patterns": [
@@ -11,12 +11,13 @@
       "src/shared/bytes.ts",
       "src/shared/crc.ts",
       "src/shared/seal.ts",
+      "src/shared/geo.ts",
       "src/shared/echo.ts",
       "src/shared/echo-log.ts"
     ]
   },
   "then": {
     "type": "askAgent",
-    "prompt": "A DEAD AIR wire-format file changed. Follow .kiro/steering/security.md and tech.md. Run `npx vitest run tests/bulletin.test.ts tests/frames.test.ts tests/seal.test.ts tests/echo.test.ts tests/echo-log.test.ts`. If the byte layout changed, bump BULLETIN_VERSION, update the layout comment at the top of src/shared/bulletin.ts and the format table in README.md, and add a test proving old versions are rejected cleanly. Report the new size of the demo bulletin in bytes."
+    "prompt": "A DEAD AIR wire-format file changed. Follow .kiro/steering/security.md and tech.md and the spec in .kiro/specs/core-verification. 1) Run `npx vitest run tests/bulletin.test.ts tests/frames.test.ts tests/seal.test.ts tests/echo.test.ts tests/echo-log.test.ts tests/core.pbt.test.ts tests/core.regressions.test.ts`. 2) If a property fails, do not weaken it. Copy the shrunk counterexample into tests/core.regressions.test.ts as a named test (next F-number), then decide: fix the code, or fix the property and say why. Add the finding to the table in design.md. 3) If the byte layout, a field meaning or a quantization step changed, bump BULLETIN_VERSION, update the layout comment at the top of src/shared/bulletin.ts, the format table in README.md, the byte layout and limits in .kiro/specs/core-verification/design.md and the matching requirements, and add a test proving old versions are rejected cleanly. A change that only rejects more inputs does not bump the version. 4) If LIMITS or MAX_BULLETIN_BYTES changed, check the size table in design.md. Never raise a limit past 16 frames of 48 bytes. 5) Report the new size of the demo bulletin in bytes (sealed: 229 before), and any property that needed more than the default number of runs (`FC_RUNS=20 npx vitest run tests/core.pbt.test.ts` for a deeper run)."
   }
 }

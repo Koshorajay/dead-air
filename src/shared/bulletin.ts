@@ -17,14 +17,17 @@
 //   u16 crc16 of everything above
 //   [64-byte Ed25519 signature over everything above, when signed]
 
-import { ByteReader, ByteWriter, DecodeError, concatBytes } from './bytes';
+import { ByteReader, ByteWriter, DecodeError, concatBytes, isWellFormed } from './bytes';
 import { crc16 } from './crc';
+import { DEFAULT_FRAME_BYTES, FRAME_HEADER_BYTES, MAX_FRAMES } from './frames';
 import { centroid, type LatLon } from './geo';
 import { phraseDef, type ParamKind } from './i18n';
 
 export const BULLETIN_VERSION = 1;
 export const EPOCH_MS = Date.UTC(2020, 0, 1);
 export const SIGNATURE_BYTES = 64;
+/** Largest bulletin that fits in 16 frames of 48 data bytes (frames.ts). */
+export const MAX_BULLETIN_BYTES = MAX_FRAMES * (DEFAULT_FRAME_BYTES - FRAME_HEADER_BYTES);
 const ORIGIN_SCALE = 1e5;
 const DELTA_SCALE = 1e4;
 
@@ -88,7 +91,6 @@ export interface DecodedBulletin {
 
 const toMinutes = (ms: number) => Math.round((ms - EPOCH_MS) / 60000);
 const fromMinutes = (min: number) => EPOCH_MS + min * 60000;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v)));
 
 export class BulletinError extends Error {
   constructor(message: string) {
@@ -101,12 +103,26 @@ function validate(b: Bulletin): void {
   if (b.zone.length > LIMITS.zonePoints) throw new BulletinError(`Danger zone has too many points (max ${LIMITS.zonePoints})`);
   if (b.places.length > LIMITS.places) throw new BulletinError(`Too many places (max ${LIMITS.places})`);
   if (b.messages.length > LIMITS.messages) throw new BulletinError(`Too many messages (max ${LIMITS.messages})`);
-  if (b.issuedAt < EPOCH_MS) throw new BulletinError('Issue time is before 2020');
+  if (!Number.isFinite(b.issuedAt) || b.issuedAt < EPOCH_MS) throw new BulletinError('Issue time is before 2020');
+  if (toMinutes(b.issuedAt) > 0xffffffff) throw new BulletinError('Issue time is too far in the future');
+  for (const [name, v, max] of [['issuerId', b.issuerId, 0xffff], ['serial', b.serial, 0xffff], ['hazard', b.hazard, 0xff]] as const) {
+    if (!Number.isInteger(v) || v < 0 || v > max) throw new BulletinError(`Invalid ${name} ${v} (allowed 0 to ${max})`);
+  }
+  const valid = Math.round(b.validMinutes);
+  if (!(valid >= 1 && valid <= 0xffff)) throw new BulletinError(`Valid time must be 1 to 65535 minutes, got ${b.validMinutes}`);
+  if (b.nextBroadcastAt !== undefined) {
+    const after = toMinutes(b.nextBroadcastAt) - toMinutes(b.issuedAt);
+    if (!(after >= 0 && after <= 0xffff)) throw new BulletinError('Next broadcast must be 0 to 65535 minutes after the issue time');
+  }
   for (const [lat, lon] of [...b.zone, ...b.places.map((p) => [p.lat, p.lon] as LatLon)]) {
     if (!(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180)) throw new BulletinError(`Invalid coordinate ${lat}, ${lon}`);
   }
-  for (const p of b.places) if (p.type < 0 || p.type > 15) throw new BulletinError(`Invalid place type ${p.type}`);
-  for (const m of b.messages) if (m.code < 0 || m.code > 0x3fff) throw new BulletinError(`Invalid phrase code ${m.code}`);
+  if (!Number.isInteger(b.severity) || b.severity < 0 || b.severity > 3) throw new BulletinError(`Invalid severity ${b.severity}`);
+  for (const p of b.places) {
+    if (!Number.isInteger(p.type) || p.type < 0 || p.type > 15) throw new BulletinError(`Invalid place type ${p.type}`);
+    if (p.label !== undefined && !isWellFormed(p.label)) throw new BulletinError('A place name has a broken character (lone surrogate)');
+  }
+  for (const m of b.messages) if (!Number.isInteger(m.code) || m.code < 0 || m.code > 0x3fff) throw new BulletinError(`Invalid phrase code ${m.code}`);
 }
 
 /** Encode everything the signature covers: the body plus its CRC. */
@@ -120,7 +136,7 @@ export function encodeSignedPart(b: Bulletin, willSign: boolean): Uint8Array {
   w.u16(b.serial);
   const issuedMin = toMinutes(b.issuedAt);
   w.u32(issuedMin);
-  w.u16(clamp(b.validMinutes, 1, 0xffff));
+  w.u16(Math.round(b.validMinutes));
   w.u8(b.hazard);
 
   const anchors: LatLon[] = b.zone.length ? b.zone : b.places.map((p) => [p.lat, p.lon]);
@@ -157,14 +173,29 @@ export function encodeSignedPart(b: Bulletin, willSign: boolean): Uint8Array {
   for (const m of b.messages) {
     const kind = phraseDef(m.code)?.param ?? m.kind ?? 'none';
     w.u16((KIND_TO_BITS[kind] << 14) | m.code);
-    if (kind === 'time') w.u16(clamp(toMinutes(Number(m.param ?? b.issuedAt)) - issuedMin, 0, 0xffff));
-    else if (kind === 'number') w.u16(clamp(Number(m.param ?? 0), 0, 0xffff));
-    else if (kind === 'text') w.str(String(m.param ?? ''), LIMITS.textParamBytes);
+    if (kind === 'time') {
+      // A time before the issue time is sent as the issue time. A time too far ahead cannot be sent.
+      const after = Math.max(0, toMinutes(Number(m.param ?? b.issuedAt)) - issuedMin);
+      if (!(after <= 0xffff)) throw new BulletinError('A time in a message must be within 65535 minutes of the issue time');
+      w.u16(after);
+    }
+    else if (kind === 'number') {
+      const n = Math.round(Number(m.param ?? 0));
+      if (!(n >= 0 && n <= 0xffff)) throw new BulletinError(`Number parameter must be 0 to 65535, got ${m.param}`);
+      w.u16(n);
+    }
+    else if (kind === 'text') {
+      const text = String(m.param ?? '');
+      if (!isWellFormed(text)) throw new BulletinError('A message detail has a broken character (lone surrogate)');
+      w.str(text, LIMITS.textParamBytes);
+    }
   }
 
-  if (hasNext) w.u16(clamp(toMinutes(b.nextBroadcastAt!) - issuedMin, 0, 0xffff));
+  if (hasNext) w.u16(toMinutes(b.nextBroadcastAt!) - issuedMin);
 
   const body = w.finish();
+  const size = body.length + 2 + (willSign ? SIGNATURE_BYTES : 0);
+  if (size > MAX_BULLETIN_BYTES) throw new BulletinError(`Bulletin is ${size} bytes; at most ${MAX_BULLETIN_BYTES} fit in ${MAX_FRAMES} frames. Remove a place, a message or some text.`);
   const crc = crc16(body);
   return concatBytes(body, new Uint8Array([crc >>> 8, crc & 0xff]));
 }
@@ -191,9 +222,11 @@ export function decodeBulletin(bytes: Uint8Array): DecodedBulletin {
   const validMinutes = r.u16();
   const hazard = r.u8();
   const o: LatLon = [r.i32() / ORIGIN_SCALE, r.i32() / ORIGIN_SCALE];
+  if (!(Math.abs(o[0]) <= 90) || !(Math.abs(o[1]) <= 180)) throw new DecodeError('Bulletin origin is outside the Earth');
 
   const readPoint = (): LatLon => {
-    const lat = o[0] + r.i16() / DELTA_SCALE;
+    // Rounding to 1e-4° can push a point at the pole just past 90°, so clamp.
+    const lat = Math.min(90, Math.max(-90, o[0] + r.i16() / DELTA_SCALE));
     let lon = o[1] + r.i16() / DELTA_SCALE;
     if (lon > 180) lon -= 360;
     if (lon < -180) lon += 360;

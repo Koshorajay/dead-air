@@ -2,19 +2,20 @@
   "enabled": true,
   "name": "Acoustic regression test",
   "description": "When the modem, audio or framing code changes, play a sealed bulletin through a simulated noisy channel and make sure it still decodes.",
-  "version": "1",
+  "version": "2",
   "when": {
     "type": "fileEdited",
     "patterns": [
       "src/shared/ggwave.ts",
       "src/shared/audio.ts",
       "src/shared/frames.ts",
+      "src/shared/bulletin.ts",
       "src/shared/echo.ts",
       "src/shared/echo-tx.ts"
     ]
   },
   "then": {
     "type": "askAgent",
-    "prompt": "Run `npx vitest run tests/loopback.test.ts tests/echo-loopback.test.ts`. It encodes a sealed demo bulletin to audio, adds white noise, decodes it and verifies the seal. If it fails, find the cause in the change you just made and fix it. If it passes, report the bulletin size, frame count and seconds of audio, and say whether the airtime got longer or shorter."
+    "prompt": "Run `npx vitest run tests/loopback.test.ts tests/echo-loopback.test.ts tests/core.pbt.test.ts`. The loopback tests encode a sealed demo bulletin to audio, add white noise, decode it and verify the seal. The core tests check that frames reassemble in any order and that every bulletin the encoder accepts fits 16 frames. If one fails, find the cause in the change you just made and fix it. If all pass, report the bulletin size, frame count and seconds of audio, and say whether the airtime got longer or shorter. The longest legal bulletin is 768 bytes in 16 frames: if the frame size, MAX_FRAMES or the limits changed, compute its airtime too (tests/loopback.test.ts measured 21.7 s for 5 frames, about 4.3 s per frame, so about 70 s for 16; measure again rather than trust this) and report it."
   }
 }

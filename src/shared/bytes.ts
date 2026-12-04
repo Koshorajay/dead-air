@@ -8,15 +8,33 @@ export class DecodeError extends Error {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder();
+// ignoreBOM keeps a leading U+FEFF as part of the text instead of dropping it.
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true });
 
-/** UTF-8 encode `s`, dropping whole characters from the end until it fits in `maxBytes`. */
+/**
+ * UTF-8 encode `s`, cut to at most `maxBytes` without splitting a character. Linear in the length of `s`.
+ * A lone surrogate is encoded as U+FFFD (3 bytes) by the platform.
+ */
 export function utf8Truncate(s: string, maxBytes: number): Uint8Array {
   const full = encoder.encode(s);
   if (full.length <= maxBytes) return full;
-  const chars = Array.from(s);
-  while (chars.length > 0 && encoder.encode(chars.join('')).length > maxBytes) chars.pop();
-  return encoder.encode(chars.join(''));
+  let end = maxBytes;
+  // A continuation byte (10xxxxxx) at `end` means the cut is inside a character: back up to its first byte.
+  while (end > 0 && (full[end] & 0xc0) === 0x80) end--;
+  return full.slice(0, end);
+}
+
+/** True if `s` has no lone surrogate (so it survives UTF-8 unchanged). */
+export function isWellFormed(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = s.charCodeAt(i + 1);
+      if (!(d >= 0xdc00 && d <= 0xdfff)) return false;
+      i++;
+    } else if (c >= 0xdc00 && c <= 0xdfff) return false;
+  }
+  return true;
 }
 
 function checkInt(v: number, min: number, max: number, what: string): void {
@@ -126,7 +144,12 @@ export class ByteReader {
 
   str(): string {
     const n = this.u8();
-    return decoder.decode(this.bytes(n));
+    try {
+      return decoder.decode(this.bytes(n));
+    } catch (e) {
+      if (e instanceof DecodeError) throw e;
+      throw new DecodeError('Text is not valid UTF-8');
+    }
   }
 
   get offset(): number {
