@@ -10,6 +10,8 @@ import { buildBroadcast, playSamples, speak } from '../shared/audio';
 import { decodeBulletin, encodeBulletin, encodeSignedPart, isExpired, type Bulletin, type DecodedBulletin, type Place } from '../shared/bulletin';
 import { fromHex, toHex } from '../shared/bytes';
 import { crc16 } from '../shared/crc';
+import { createCollector } from './collector';
+import { createEchoPanel } from './echo-panel';
 import { Reassembler, parseFrame, splitIntoFrames, type FrameProgress } from '../shared/frames';
 import { bearing, cardinal, centroid, distance, distanceToPolygon, formatDistance, pointInPolygon, walkMinutes, type LatLon } from '../shared/geo';
 import { Modem } from '../shared/ggwave';
@@ -105,6 +107,7 @@ let outAnalyser: AnalyserNode | null = null;
 let micStream: MediaStream | null = null;
 let micNodes: AudioNode[] = [];
 let rxModem: Modem | null = null;
+let rxPaused = false;
 const txModems = new Map<number, Promise<Modem>>();
 
 async function ensureAudio(): Promise<AudioContext> {
@@ -148,6 +151,7 @@ async function startListening(): Promise<void> {
     mute.connect(ac.destination);
     if (!rxModem || rxModem.sampleRate !== ac.sampleRate) rxModem = await Modem.create(ac.sampleRate);
     proc.onaudioprocess = (ev) => {
+      if (rxPaused) return; // we are sending a check-in: do not decode our own speaker
       const payload = rxModem!.decode(ev.inputBuffer.getChannelData(0));
       if (payload) void onPayload(payload, 'radio');
     };
@@ -201,9 +205,35 @@ document.addEventListener('visibilitychange', () => {
 // ---------------------------------------------------------------- receiving
 
 const reassembler = new Reassembler();
+
+// ---------------------------------------------------------------- Echo (check-ins)
+
+const echoPanel = createEchoPanel({
+  lang: () => S.lang,
+  bulletin: () => (S.current ? { tag: S.current.tag, issuedAt: S.current.decoded.bulletin.issuedAt, drill: S.current.decoded.bulletin.drill } : null),
+  position: () => S.pos,
+  locate: () => quickLocate(),
+  audio: async () => {
+    const ac = await ensureAudio();
+    return { ctx: ac, modem: await txModem(ac.sampleRate), out: outAnalyser ?? undefined };
+  },
+  muteListening: (on) => {
+    rxPaused = on;
+  },
+});
+
+const collector = createCollector({
+  lang: () => S.lang,
+  ensureListening: async () => {
+    if (!S.listening) await startListening();
+  },
+});
+$('main').append(collector.root);
+collector.render();
 const framesByTag = new Map<number, Uint8Array[]>();
 
 async function onPayload(raw: Uint8Array, via: Via): Promise<void> {
+  collector.handle(raw); // Echo packets from other phones; ignores bulletin frames
   const frame = parseFrame(raw);
   if (!frame) return;
   const progress = reassembler.push(raw);
@@ -643,6 +673,7 @@ function renderBulletin(): void {
         })
         .join('')}</ul>
     </section>
+    <div id="echoHost"></div>
     <section class="card" aria-label="${esc(t('danger_zone', L))}">
       ${renderRadar(b, { user, target: targetPlace ? [targetPlace.lat, targetPlace.lon] : null, lang: L })}
     </section>
@@ -664,6 +695,8 @@ function renderBulletin(): void {
     <div class="actions" id="actions"></div>
     <p class="receipt">Received by ${r.via} · ${r.decoded.size} bytes · ${r.frames.length} pieces · ${formatTime(r.receivedAt, L)}</p>`;
   renderActions();
+  $('#echoHost').replaceWith(echoPanel.root);
+  echoPanel.render();
   updateNeedle();
 }
 
@@ -687,6 +720,7 @@ function speechText(r: Received, L: Lang): string {
     parts.push(pointInPolygon(user, b.zone) ? t('inside_zone', L) : t('outside_zone', L, { dist: formatDistance(distanceToPolygon(user, b.zone)) }));
   }
   for (const m of b.messages) parts.push(messageText(m, L));
+  parts.push(echoPanel.speech(L));
   const ref = user ?? centroid(b.zone);
   const target = nearestOf(b.places.filter((p) => p.type === S.targetType), ref);
   if (target) {
@@ -729,6 +763,7 @@ function setLang(code: Lang): void {
   document.documentElement.lang = code;
   renderLangList();
   updateListen();
+  collector.render();
   if (!$('#bulletin').classList.contains('hidden')) renderBulletin();
 }
 

@@ -6,7 +6,7 @@ import {
   Navigation, PawPrint, Play, PlugZap, Radio, RouteOff, Share2, ShieldCheck, ShieldX, Siren, Snowflake, Soup, Square,
   Tent, ThermometerSun, Tornado, TrendingUp, TriangleExclamationPoint, Unplug, Upload, Users, UtilityPole, Volume2,
   WavesArrowUp, WavesHorizontal, Wind, Zap, ShieldQuestionMark, PersonRunning, PersonWheelchair, Megaphone, QrCode,
-  RefreshCw, X, Plus, Trash, Crosshair, WifiOff, FileText, Pause,
+  RefreshCw, X, Plus, Trash, Crosshair, WifiOff, FileText, Pause, Minus, Ear, Check,
 } from 'lucide';
 
 type IconNode = [string, Record<string, string | number | undefined>][];
@@ -18,7 +18,7 @@ const REGISTRY: Record<string, IconNode> = {
   Navigation, PawPrint, Play, PlugZap, Radio, RouteOff, Share2, ShieldCheck, ShieldX, Siren, Snowflake, Soup, Square,
   Tent, ThermometerSun, Tornado, TrendingUp, TriangleExclamationPoint, Unplug, Upload, Users, UtilityPole, Volume2,
   WavesArrowUp, WavesHorizontal, Wind, Zap, ShieldQuestionMark, PersonRunning, PersonWheelchair, Megaphone, QrCode,
-  RefreshCw, X, Plus, Trash, Crosshair, WifiOff, FileText, Pause,
+  RefreshCw, X, Plus, Trash, Crosshair, WifiOff, FileText, Pause, Minus, Ear, Check,
 } as unknown as Record<string, IconNode>;
 
 export function hasIcon(name: string): boolean {

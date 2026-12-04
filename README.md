@@ -12,6 +12,7 @@ It brings back the 1970s acoustic modem to solve a 2020s problem.
 
 - **Station** (`/station.html`): the broadcaster console.
 - **Ghostlight** (`/ghostlight.html`): the receiver. It is an installable PWA that works offline.
+- **Echo**: the way back. After a bulletin, a person taps *Safe*, *Need water*, *Need food*, *Need medical help* or *Need rescue* and a household size, and Ghostlight plays a tiny sound packet. A volunteer phone or the Station listens and collects them.
 - **Landing** (`/`): what it is, a QR code to open Ghostlight on a phone, and a quick-start guide.
 
 > **Live demo:** [Landing](https://koshorajay.github.io/dead-air/) · [Station](https://koshorajay.github.io/dead-air/station.html) · [Ghostlight](https://koshorajay.github.io/dead-air/ghostlight.html) (open it on a phone)
@@ -80,6 +81,42 @@ Ghostlight ◄── guidance + translation ◄── seal check ◄── reass
 
 Frames: `0xDA · tag (CRC-16 of the bulletin) · index<<4 | (total-1) · data`.
 
+## Echo: two-way check-ins
+
+Ghostlight's **Check in** panel appears under each bulletin. It sends one status, a household size
+(1 to 15) and, only if the person turns it on, a location rounded to about 110 m. No name, no
+device id, no network. The packet is played twice, after random waits, so phones in a crowd
+collide less.
+
+**Collectors** hear the packets and keep a list: a volunteer's Ghostlight (switch on *Collect check-ins*)
+or the Station (*Listen for check-ins*). Bulletin frames are ignored. Check-ins are de-duplicated by
+their anonymous id. The Station draws them on the map (colour **and** shape per status), shows a
+summary such as "Need rescue: 1, Need water: 3, Safe: 12", and exports JSON.
+
+### Echo packet (v1, big-endian)
+
+| Offset | Size | Field | Notes |
+|---|---|---|---|
+| 0 | u8 | magic | `0xEC` (bulletin frames use `0xDA`) |
+| 1 | u8 | version · flags | high nibble `1`; bit 0 has location, bit 1 drill, bits 2 to 3 reserved (0) |
+| 2 | u8 | status · household | bit 7 reserved (0); bits 6 to 4 status (0 safe, 1 water, 2 food, 3 medical, 4 rescue); bits 3 to 0 household − 1 |
+| 3 | u24 | id | random, anonymous, new for each bulletin |
+| 6 | u16 | minutes since bulletin | saturates at 65535 |
+| 8 | 5 bytes | location | only if flag bit 0: lat (18 bits), lon (19 bits), 3 zero bits, in 0.001° steps |
+| last | u16 | CRC-16/CCITT | over every earlier byte |
+
+15 bytes with a location, 10 without: about 2 s of sound per send. The CRC catches every
+single-byte corruption. The decoder throws `DecodeError` and nothing else on any other input.
+
+### Limits
+
+- **Not authenticated.** Anyone can make an Echo packet. Collectors label check-ins "unverified, heard by sound".
+- **Counts are a lower bound.** Overlapping sounds are lost. Random waits and the second send reduce this but do not remove it.
+- **The sound is audible** to anyone nearby. The panel says so before sending.
+- **Id collisions** are rare (24-bit id: about 0.3% for 300 phones). Two phones with the same id count as one person; a changed answer from the same id replaces the old one.
+- Collected lists stay on the device (local storage). The only way out is *Export JSON*:
+  `{ format: "dead-air-echo", version: 1, exportedAt, summary, checkIns: [{ id, status, household, lat, lon, drill, minutesSinceBulletin, firstHeardAt, lastHeardAt, heard }] }`.
+
 ## Run it
 
 ```bash
@@ -93,6 +130,8 @@ npm run dev
 ```bash
 npm test
 ```
+
+The Echo codec and log have property-based tests (`fast-check`) in `tests/echo*.test.ts`.
 
 ```bash
 npm run build

@@ -27,6 +27,7 @@ import { $, esc, store, toast } from '../shared/ui/dom';
 import { Waterfall } from '../shared/ui/visuals';
 import { fetchNws, fetchUsgs, type AlertItem } from './alerts';
 import { suggestPlaces } from './places';
+import { mountEcho } from './echo';
 
 interface EditablePlace extends Place {
   id: number;
@@ -101,6 +102,7 @@ $('#app').innerHTML = `
       <button role="tab" data-tab="usgs">Quakes</button>
     </div>
     <div id="feed" class="feed"></div>
+    <div id="echoHost"></div>
   </aside>
   <section class="st-map" aria-label="Map">
     <div id="map"></div>
@@ -145,6 +147,7 @@ const centerMarker = L.marker(S.center, {
   icon: L.divIcon({ className: 'pin-wrap', html: `<div class="center-pin">${icon('Crosshair', 16)}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] }),
 }).addTo(map);
 const placeLayer = L.layerGroup().addTo(map);
+const echo = mountEcho({ host: $('#echoHost'), map, isOnAir: () => S.onAir });
 
 centerMarker.on('drag', () => {
   const ll = centerMarker.getLatLng();
@@ -491,6 +494,7 @@ function renderAir(): void {
   btn.classList.toggle('live', S.onAir);
   btn.innerHTML = S.onAir ? `${icon('Square', 26)}<span>STOP</span><small>broadcasting…</small>` : `${icon('Radio', 28)}<span>GO ON AIR</span><small>${S.spoken ? 'voice + data' : 'data only'}</small>`;
   $('#lamp').classList.toggle('live', S.onAir);
+  echo.onAirChanged();
   $('#airOpts').innerHTML = `
     <label class="toggle"><input type="checkbox" id="spokenChk" ${S.spoken ? 'checked' : ''}/> Voice</label>
     ${[0, 1].map((i) => `<select data-spoken="${i}" aria-label="Spoken summary language ${i + 1}" ${S.spoken ? '' : 'disabled'}><option value="">—</option>${LANGUAGES.map((l) => `<option value="${l.code}" ${S.spokenLangs[i] === l.code ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>`).join('')}

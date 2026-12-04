@@ -5,10 +5,18 @@
   "version": "1",
   "when": {
     "type": "fileEdited",
-    "patterns": ["src/shared/bulletin.ts", "src/shared/frames.ts", "src/shared/bytes.ts", "src/shared/crc.ts", "src/shared/seal.ts"]
+    "patterns": [
+      "src/shared/bulletin.ts",
+      "src/shared/frames.ts",
+      "src/shared/bytes.ts",
+      "src/shared/crc.ts",
+      "src/shared/seal.ts",
+      "src/shared/echo.ts",
+      "src/shared/echo-log.ts"
+    ]
   },
   "then": {
     "type": "askAgent",
-    "prompt": "A DEAD AIR wire-format file changed. Follow .kiro/steering/security.md and tech.md. Run `npx vitest run tests/bulletin.test.ts tests/frames.test.ts tests/seal.test.ts`. If the byte layout changed, bump BULLETIN_VERSION, update the layout comment at the top of src/shared/bulletin.ts and the format table in README.md, and add a test proving old versions are rejected cleanly. Report the new size of the demo bulletin in bytes."
+    "prompt": "A DEAD AIR wire-format file changed. Follow .kiro/steering/security.md and tech.md. Run `npx vitest run tests/bulletin.test.ts tests/frames.test.ts tests/seal.test.ts tests/echo.test.ts tests/echo-log.test.ts`. If the byte layout changed, bump BULLETIN_VERSION, update the layout comment at the top of src/shared/bulletin.ts and the format table in README.md, and add a test proving old versions are rejected cleanly. Report the new size of the demo bulletin in bytes."
   }
 }

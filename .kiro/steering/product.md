@@ -26,5 +26,9 @@ own language, with an arrow to the nearest shelter. **Station** is the broadcast
    must never look like a valid one.
 6. **Drills are labelled.** If `drill` is set, every surface shows the drill banner.
 
+7. **Echo is the way back, and it is anonymous.** Check-ins carry a status, a household size, an
+   optional ~110 m location and a random id. Never a name or other personal data, never over the
+   network. Collected check-ins are unverified.
+
 ## Tone
 Short, direct, kind. Write instructions a stressed 12-year-old could follow.

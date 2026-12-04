@@ -717,3 +717,164 @@
   font: 11px var(--mono);
   text-align: center;
 }
+
+/* ---------------------------------------------------------------- Echo: check in + collector (calm UI, no static) */
+.echo[hidden] {
+  display: none;
+}
+
+.echo-intro,
+.echo-privacy,
+.echo-summary,
+.echo-state {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.echo-privacy {
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.echo-drill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 1px solid #5c4d0b;
+  border-radius: 12px;
+  background: #2a2405;
+  color: #ffe27a;
+  font-weight: 700;
+}
+
+.echo-field {
+  margin: 0 0 14px;
+}
+
+.echo-label {
+  display: block;
+  margin: 0 0 8px;
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.echo-statuses {
+  display: grid;
+  gap: 8px;
+}
+
+.echo-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border: 2px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.echo-status:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.echo-status[aria-checked='true'] {
+  border-color: var(--phosphor);
+  background: #10261c;
+  box-shadow: inset 0 0 0 1px var(--phosphor);
+}
+
+/* A check mark icon, so the choice is never shown by colour alone. */
+.echo-tick {
+  display: inline-flex;
+  margin-inline-start: auto;
+  color: var(--phosphor);
+}
+
+.echo-status:focus-visible,
+.echo-stepper input:focus-visible,
+.echo-switch input:focus-visible {
+  outline: 3px solid var(--phosphor);
+  outline-offset: 3px;
+}
+
+.echo-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.echo-stepper .btn {
+  min-width: 52px;
+  min-height: 52px;
+  padding: 0;
+}
+
+.echo-stepper input {
+  width: 4.5em;
+  min-height: 52px;
+  border: 2px solid var(--line-2);
+  border-radius: 14px;
+  background: var(--bg-2);
+  color: var(--text);
+  font: 600 22px var(--sans);
+  text-align: center;
+}
+
+.echo-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 0 12px;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.echo-switch input {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  accent-color: var(--phosphor-2);
+}
+
+.echo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.echo-actions .btn {
+  min-height: 52px;
+}
+
+.echo-state.bad {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.echo-state:empty,
+.echo-live:empty {
+  display: none;
+}
+
+.echo-live {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.collector {
+  margin: 16px 0;
+}
