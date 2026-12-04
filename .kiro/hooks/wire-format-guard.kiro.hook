@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Guard the wire format",
+  "description": "When the bulletin, frame, byte or seal code changes, run the codec tests and keep the format version and docs in sync.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/shared/bulletin.ts", "src/shared/frames.ts", "src/shared/bytes.ts", "src/shared/crc.ts", "src/shared/seal.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A DEAD AIR wire-format file changed. Follow .kiro/steering/security.md and tech.md. Run `npx vitest run tests/bulletin.test.ts tests/frames.test.ts tests/seal.test.ts`. If the byte layout changed, bump BULLETIN_VERSION, update the layout comment at the top of src/shared/bulletin.ts and the format table in README.md, and add a test proving old versions are rejected cleanly. Report the new size of the demo bulletin in bytes."
+  }
+}

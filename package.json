@@ -1,0 +1,32 @@
+{
+  "name": "dead-air",
+  "version": "0.1.0",
+  "description": "DEAD AIR: emergency bulletins over radio as sound. Station broadcasts; Ghostlight decodes offline on any phone.",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@noble/ed25519": "^3.2.0",
+    "ggwave": "^0.4.0",
+    "leaflet": "^1.9.4",
+    "lucide": "^1.87.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

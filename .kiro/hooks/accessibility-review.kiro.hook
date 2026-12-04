@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Accessibility review",
+  "description": "When Ghostlight UI code or styles change, review the change against the accessibility and product steering rules.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/ghostlight/**/*.ts", "src/ghostlight/**/*.css", "src/shared/ui/**/*"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Review the UI change you just saved against .kiro/steering/accessibility.md and product.md. Check: contrast, colour never used alone, reduced motion, 44px touch targets, aria-live for reception updates, RTL for Arabic, and that Ghostlight still makes no network requests. Fix small problems directly; list anything bigger."
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "hazards": [
+    { "code": 0, "key": "OTHER", "icon": "TriangleExclamationPoint", "text": { "en": "Emergency", "es": "Emergencia", "fr": "Urgence", "hi": "आपातकाल", "ta": "அவசரநிலை", "ar": "حالة طوارئ", "zh": "紧急情况", "vi": "Tình trạng khẩn cấp" } },
+    { "code": 1, "key": "FLOOD", "icon": "WavesHorizontal", "text": { "en": "Flash flood", "es": "Inundación repentina", "fr": "Crue soudaine", "hi": "अचानक बाढ़", "ta": "திடீர் வெள்ளம்", "ar": "فيضان مفاجئ", "zh": "突发洪水", "vi": "Lũ quét" } },
+    { "code": 2, "key": "HURRICANE", "icon": "CloudRainWind", "text": { "en": "Hurricane / cyclone", "es": "Huracán", "fr": "Ouragan / cyclone", "hi": "चक्रवात", "ta": "புயல்", "ar": "إعصار", "zh": "飓风/台风", "vi": "Bão" } },
+    { "code": 3, "key": "TORNADO", "icon": "Tornado", "text": { "en": "Tornado", "es": "Tornado", "fr": "Tornade", "hi": "बवंडर", "ta": "சுழல்காற்று", "ar": "إعصار قمعي", "zh": "龙卷风", "vi": "Lốc xoáy" } },
+    { "code": 4, "key": "WILDFIRE", "icon": "Flame", "text": { "en": "Wildfire", "es": "Incendio forestal", "fr": "Feu de forêt", "hi": "जंगल की आग", "ta": "காட்டுத்தீ", "ar": "حريق غابات", "zh": "山火", "vi": "Cháy rừng" } },
+    { "code": 5, "key": "EARTHQUAKE", "icon": "Activity", "text": { "en": "Earthquake", "es": "Terremoto", "fr": "Séisme", "hi": "भूकंप", "ta": "நிலநடுக்கம்", "ar": "زلزال", "zh": "地震", "vi": "Động đất" } },
+    { "code": 6, "key": "TSUNAMI", "icon": "WavesArrowUp", "text": { "en": "Tsunami", "es": "Tsunami", "fr": "Tsunami", "hi": "सुनामी", "ta": "சுனாமி", "ar": "تسونامي", "zh": "海啸", "vi": "Sóng thần" } },
+    { "code": 7, "key": "WINTER", "icon": "Snowflake", "text": { "en": "Winter storm", "es": "Tormenta invernal", "fr": "Tempête hivernale", "hi": "बर्फ़ीला तूफ़ान", "ta": "பனிப்புயல்", "ar": "عاصفة شتوية", "zh": "冬季风暴", "vi": "Bão tuyết" } },
+    { "code": 8, "key": "HEAT", "icon": "ThermometerSun", "text": { "en": "Extreme heat", "es": "Calor extremo", "fr": "Chaleur extrême", "hi": "भीषण गर्मी", "ta": "கடும் வெப்பம்", "ar": "حر شديد", "zh": "极端高温", "vi": "Nắng nóng cực đoan" } },
+    { "code": 9, "key": "CHEMICAL", "icon": "Biohazard", "text": { "en": "Chemical hazard", "es": "Peligro químico", "fr": "Danger chimique", "hi": "रासायनिक ख़तरा", "ta": "இரசாயன ஆபத்து", "ar": "خطر كيميائي", "zh": "化学品危险", "vi": "Nguy cơ hóa chất" } },
+    { "code": 10, "key": "OUTAGE", "icon": "Unplug", "text": { "en": "Power or water outage", "es": "Corte de luz o agua", "fr": "Coupure d'électricité ou d'eau", "hi": "बिजली या पानी की आपूर्ति बंद", "ta": "மின்சாரம் அல்லது நீர் தடை", "ar": "انقطاع الكهرباء أو الماء", "zh": "停电或停水", "vi": "Mất điện hoặc mất nước" } },
+    { "code": 11, "key": "LANDSLIDE", "icon": "Mountain", "text": { "en": "Landslide", "es": "Deslizamiento de tierra", "fr": "Glissement de terrain", "hi": "भूस्खलन", "ta": "நிலச்சரிவு", "ar": "انهيار أرضي", "zh": "山体滑坡", "vi": "Sạt lở đất" } },
+    { "code": 12, "key": "STORM", "icon": "CloudLightning", "text": { "en": "Severe storm", "es": "Tormenta fuerte", "fr": "Violent orage", "hi": "भीषण तूफ़ान", "ta": "கடும் புயல்மழை", "ar": "عاصفة شديدة", "zh": "强风暴", "vi": "Giông bão mạnh" } },
+    { "code": 13, "key": "CIVIL", "icon": "Siren", "text": { "en": "Civil emergency", "es": "Emergencia civil", "fr": "Urgence civile", "hi": "नागरिक आपातकाल", "ta": "பொது அவசரநிலை", "ar": "طوارئ مدنية", "zh": "公共紧急事件", "vi": "Khẩn cấp dân sự" } }
+  ],
+  "places": [
+    { "code": 0, "key": "SHELTER", "icon": "Tent", "text": { "en": "Shelter", "es": "Refugio", "fr": "Abri", "hi": "आश्रय स्थल", "ta": "தங்குமிடம்", "ar": "ملجأ", "zh": "避难所", "vi": "Nơi trú ẩn" } },
+    { "code": 1, "key": "WATER", "icon": "Droplet", "text": { "en": "Drinking water", "es": "Agua potable", "fr": "Eau potable", "hi": "पीने का पानी", "ta": "குடிநீர்", "ar": "مياه الشرب", "zh": "饮用水", "vi": "Nước uống" } },
+    { "code": 2, "key": "MEDICAL", "icon": "Hospital", "text": { "en": "Medical help", "es": "Atención médica", "fr": "Aide médicale", "hi": "चिकित्सा सहायता", "ta": "மருத்துவ உதவி", "ar": "مساعدة طبية", "zh": "医疗救助", "vi": "Hỗ trợ y tế" } },
+    { "code": 3, "key": "FOOD", "icon": "Soup", "text": { "en": "Food", "es": "Comida", "fr": "Nourriture", "hi": "भोजन", "ta": "உணவு", "ar": "طعام", "zh": "食物", "vi": "Thức ăn" } },
+    { "code": 4, "key": "CHARGING", "icon": "PlugZap", "text": { "en": "Phone charging", "es": "Carga de teléfonos", "fr": "Recharge de téléphones", "hi": "फ़ोन चार्जिंग", "ta": "கைப்பேசி சார்ஜிங்", "ar": "شحن الهواتف", "zh": "手机充电", "vi": "Sạc điện thoại" } },
+    { "code": 5, "key": "MEETING", "icon": "Users", "text": { "en": "Meeting point", "es": "Punto de encuentro", "fr": "Point de rassemblement", "hi": "मिलने का स्थान", "ta": "சந்திப்பு இடம்", "ar": "نقطة تجمع", "zh": "集合点", "vi": "Điểm tập trung" } },
+    { "code": 6, "key": "HAZARD", "icon": "TriangleExclamationPoint", "text": { "en": "Danger spot", "es": "Punto peligroso", "fr": "Point dangereux", "hi": "ख़तरनाक जगह", "ta": "ஆபத்தான இடம்", "ar": "نقطة خطرة", "zh": "危险地点", "vi": "Điểm nguy hiểm" } }
+  ],
+  "severity": [
+    { "code": 0, "key": "ADVISORY", "text": { "en": "Advisory", "es": "Aviso", "fr": "Avis", "hi": "परामर्श", "ta": "அறிவுரை", "ar": "إرشاد", "zh": "提示", "vi": "Khuyến cáo" } },
+    { "code": 1, "key": "WATCH", "text": { "en": "Watch", "es": "Vigilancia", "fr": "Vigilance", "hi": "सतर्कता", "ta": "கண்காணிப்பு", "ar": "مراقبة", "zh": "注意", "vi": "Theo dõi" } },
+    { "code": 2, "key": "WARNING", "text": { "en": "Warning", "es": "Alerta", "fr": "Alerte", "hi": "चेतावनी", "ta": "எச்சரிக்கை", "ar": "تحذير", "zh": "警告", "vi": "Cảnh báo" } },
+    { "code": 3, "key": "EMERGENCY", "text": { "en": "Emergency", "es": "Emergencia", "fr": "Urgence", "hi": "आपातकाल", "ta": "அவசரநிலை", "ar": "طوارئ", "zh": "紧急", "vi": "Khẩn cấp" } }
+  ]
+}

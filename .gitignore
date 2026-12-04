@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.log
+.DS_Store
+.env
+.env.*
+# Note: .kiro/ is intentionally committed (specs, hooks and steering are part of the project).

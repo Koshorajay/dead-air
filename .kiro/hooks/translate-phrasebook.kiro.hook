@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Translate the phrasebook",
+  "description": "When a phrase, hazard, place type or UI string is added or edited, fill in every missing language and keep placeholders intact.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/shared/i18n/phrases.json", "src/shared/i18n/catalog.json", "src/shared/i18n/ui.json"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "The DEAD AIR phrasebook was just edited. Follow .kiro/steering/phrasebook.md. For every entry in src/shared/i18n/phrases.json, catalog.json and ui.json, add any language from src/shared/i18n/languages.ts that is missing, using short emergency-grade wording and identical placeholders. If a new phrase was added, make sure it has the next unused code, a param kind, a tone and a Lucide icon that exists in src/shared/icons.ts (add the import if needed). Never renumber existing codes. Then run `npx vitest run tests/phrasebook.test.ts` and fix anything it reports."
+  }
+}

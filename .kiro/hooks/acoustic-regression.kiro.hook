@@ -1,0 +1,14 @@
+{
+  "enabled": true,
+  "name": "Acoustic regression test",
+  "description": "When the modem, audio or framing code changes, play a sealed bulletin through a simulated noisy channel and make sure it still decodes.",
+  "version": "1",
+  "when": {
+    "type": "fileEdited",
+    "patterns": ["src/shared/ggwave.ts", "src/shared/audio.ts", "src/shared/frames.ts"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "Run `npx vitest run tests/loopback.test.ts`. It encodes a sealed demo bulletin to audio, adds white noise, decodes it and verifies the seal. If it fails, find the cause in the change you just made and fix it. If it passes, report the bulletin size, frame count and seconds of audio, and say whether the airtime got longer or shorter."
+  }
+}
